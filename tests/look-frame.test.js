@@ -4,6 +4,7 @@ import {
 } from 'three';
 import { prop, glow, kindOf, RIM } from '../src/look/materials.js';
 import { createFrame } from '../src/look/frame.js';
+import { targetSize, TARGET } from '../src/look/post.js';
 import { createAvatar } from '../src/player/avatar.js';
 
 const fakeRenderer = () => ({ toneMapping: NoToneMapping, toneMappingExposure: 2, calls: 0, render() { this.calls++; } });
@@ -58,6 +59,28 @@ describe('the frame', () => {
     expect(f.post).not.toBe(null);
     expect(f.post.contact).toBe(true);
     expect(r.calls).toBe(0);
+  });
+});
+
+describe('the post chain target is capped (joint review)', () => {
+  test('1080p and below: every pixel, 4 samples', () => {
+    expect(targetSize(1920, 1080)).toEqual({ w: 1920, h: 1080, samples: 4 });
+    expect(targetSize(1280, 720)).toEqual({ w: 1280, h: 720, samples: 4 });
+  });
+  test('1440p: every pixel, 2 samples', () => {
+    expect(targetSize(2560, 1440)).toEqual({ w: 2560, h: 1440, samples: 2 });
+  });
+  test('4K and retina: no more pixels than 1440p, same shape, 2 samples', () => {
+    for (const [w, h] of [[3840, 2160], [3024, 1964], [5120, 2880], [2160, 3840]]) {
+      const t = targetSize(w, h);
+      expect(t.w * t.h).toBeLessThanOrEqual(TARGET.maxPixels * 1.001);
+      expect(t.w / t.h).toBeCloseTo(w / h, 2);
+      expect(t.samples).toBe(2);
+    }
+    // MSAA colour (half float, 8 bytes) + MSAA depth (4) per sample, + resolved colour and depth
+    const mb = (t) => (t.w * t.h * (t.samples * 12 + 12)) / 2 ** 20;
+    expect(mb(targetSize(3840, 2160))).toBeLessThan(130);
+    expect(mb(targetSize(1920, 1080))).toBeLessThan(130);
   });
 });
 

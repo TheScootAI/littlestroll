@@ -1,6 +1,7 @@
 // The high tier's post chain (docs/features/look.md, package 4, "frame.js"):
-//   1. the scene, once, into one MSAA x4 half-float target with a depth texture (linear light, not
-//      tone mapped: three skips tone mapping and the sRGB step when drawing into a target);
+//   1. the scene, once, into one MSAA half-float target with a depth texture (linear light, not
+//      tone mapped: three skips tone mapping and the sRGB step when drawing into a target); its
+//      size and sample count are capped, see TARGET;
 //   2. bloom of what is brighter than luminance 1.0 (only emitters: the sun, sea glints, glow()),
 //      on three's UnrealBloomPass mip chain, which starts at half size;
 //   3. one full-screen "finish" straight onto the canvas: contact shade from the depth, the bloom
@@ -95,7 +96,7 @@ const FINISH_FRAG = /* glsl */`
 uniform sampler2D tScene;
 uniform sampler2D tDepth;
 uniform sampler2D tBloom;
-uniform vec2 uRes;          // drawing buffer, pixels
+uniform vec2 uRes;          // the scene target, pixels
 uniform float uNear, uFar;  // the camera's
 uniform float uProjY;       // projectionMatrix[1][1]
 uniform float uContact;     // 0: no contact shade (the governor dropped it)
@@ -185,6 +186,23 @@ void main() {
 }
 `;
 
+// How big the chain's targets may get (joint review). The scene target is the cost: MSAA colour in
+// half float plus MSAA depth, then the resolved copies. At 3840 x 2160 with 4 samples that is about
+// 500 MB, which a laptop's integrated GPU does not have to spare. So:
+//   - above TARGET.maxPixels (2560 x 1440) the chain draws at that many pixels and the finish scales
+//     it up onto the canvas (the canvas itself keeps its full size, so the HUD and text stay sharp);
+//   - above TARGET.msaa4Pixels (a little over 1920 x 1080) it uses 2 samples instead of 4: pixels
+//     that small need less smoothing.
+// 1080p is untouched (about 135 MB all told); 1440p keeps every pixel with 2 samples (about 155 MB),
+// and nothing larger costs more than that.
+export const TARGET = { maxPixels: 2560 * 1440, msaa4Pixels: 2.4e6 };
+export function targetSize(w, h) {
+  w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h));
+  const k = Math.min(1, Math.sqrt(TARGET.maxPixels / (w * h)));
+  const tw = Math.max(1, Math.round(w * k)), th = Math.max(1, Math.round(h * k));
+  return { w: tw, h: th, samples: tw * th > TARGET.msaa4Pixels ? 2 : 4 };
+}
+
 // The chain's own state. createPost does not touch WebGL until the first render.
 export function createPost(renderer) {
   const size = new Vector2(1, 1);
@@ -207,13 +225,16 @@ export function createPost(renderer) {
   const quad = new FullScreenQuad(finish);
   const buf = new Vector2();
 
+  // (w, h): the drawing buffer. The targets follow it up to the cap above.
   function setSize(w, h) {
     w = Math.max(1, Math.floor(w)); h = Math.max(1, Math.floor(h));
     if (w === size.x && h === size.y) return;
     size.set(w, h);
-    target.setSize(w, h);
-    bloom.setSize(w, h);
-    finish.uniforms.uRes.value.set(w, h);
+    const t = targetSize(w, h);
+    if (target.samples !== t.samples) { target.samples = t.samples; target.dispose(); }
+    target.setSize(t.w, t.h);
+    bloom.setSize(t.w, t.h);
+    finish.uniforms.uRes.value.set(t.w, t.h);
   }
 
   return {
