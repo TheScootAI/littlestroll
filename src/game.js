@@ -13,6 +13,7 @@ import { createAudio } from './audio.js';
 import { clean, createLog, addLine, createGate } from './core/chat.js';
 import { CHEST } from './puzzles/beam.js';
 import { buildTerrain, followSun } from './world/terrain.js';
+import { createLook } from './look/index.js';
 import { createPlayer, stepPlayer, needsRespawn, respawn } from './player/controller.js';
 import { createInput, readInput } from './player/input.js';
 import { createTouchControls } from './ui/touch.js';
@@ -151,6 +152,7 @@ export class Game {
       onChat: () => this.hud?.openChat(),
       onEnable: () => this.hud?.setTouch(true),
     }) : null;
+    this.look = createLook({ renderer: r, scene: this.scene, camera: this.cam.camera });
     this.onResize = () => this.resize();
     window.addEventListener('resize', this.onResize);
     this.resize();
@@ -503,6 +505,7 @@ export class Game {
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
+    this.look?.resize(w, h);
     this.cam.camera.aspect = w / h;
     this.cam.camera.updateProjectionMatrix();
   }
@@ -569,6 +572,7 @@ export class Game {
       this.hint = false;
       this.hud?.showHint(false);
     }
+    this.look?.update(dt);
   }
 
   // The last puzzle is solved: stop taking movement, let go of the pointer, and start the pull-back.
@@ -610,6 +614,6 @@ export class Game {
   }
 
   render() {
-    this.renderer.render(this.scene, this.cam.camera);
+    if (this.look) this.look.render(); else this.renderer.render(this.scene, this.cam.camera);
   }
 }

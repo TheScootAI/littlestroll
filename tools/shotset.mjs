@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Repeatable stills of the game from fixed camera views, for before/after graphics comparisons.
-//   node tools/shotset.mjs --out <dir> [--views tools/views.json] [--base http://localhost:5173/] [--only a,b]
+//   node tools/shotset.mjs --out <dir> [--views tools/views.json] [--base http://localhost:5173/] [--only a,b] [--query look=0]
+// --query is added to every view's address (e.g. look=0 for the old look, to compare against the default).
 // Needs the dev server running (npm run dev). View fields: name, x, z (walker), yaw, pitch (camera
 // look direction, radians; yaw 0 looks toward -z, positive turns left), standin [x,z] (optional),
 // cam {pos:[x,y,z], look:[x,y,z], fov} (free camera instead of the walker's orbit), size [w,h], dpr, query (extra query string), settle (ms).
@@ -41,7 +42,8 @@ for (const v of views) {
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) log.push(`[${m.type()}] ${m.text()}`); });
   page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
   try {
-    await page.goto(`${base}?debug${v.query ? '&' + v.query.replace(/^&/, '') : ''}`, { waitUntil: 'load' });
+    const query = [v.query, args.query].filter(Boolean).map((q) => q.replace(/^[&?]/, '')).join('&');
+    await page.goto(`${base}?debug${query ? '&' + query : ''}`, { waitUntil: 'load' });
     await page.waitForFunction(() => window.__lr?.game?.lastFrame, null, { timeout: 60000 });
     await page.evaluate((v) => {
       const lr = window.__lr, g = lr.game;
