@@ -4,10 +4,11 @@
 import {
   Group, Mesh, MeshLambertMaterial, BoxGeometry, CylinderGeometry, Color, Vector3,
 } from 'three';
+import { prop, kindOf } from '../../look/materials.js';
 import { SITES, RAMPS, heightAt } from '../../world/layout.js';
 import { clamp } from '../../core/math.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 const WOOD = 0xa9774c, WOOD_DARK = 0x7d5638, ROPE = 0xd8c48f, ACCENT = 0xf08a3c;
 const UP = new Vector3(0, 1, 0), dir = new Vector3();
 const DECK_T = 0.3;

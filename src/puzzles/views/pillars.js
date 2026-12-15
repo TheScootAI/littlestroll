@@ -6,6 +6,7 @@
 // clears. A raised column has a lighter cap that covers all the solid ground: the tile plus the
 // ground margin across the line, the tile along it. Never writes to S.
 import { Group, Mesh, MeshLambertMaterial, BoxGeometry, Color } from 'three';
+import { prop } from '../../look/materials.js';
 import { SITES, PILLAR_SURFACE, PILLAR_BITS, pillarCentre } from '../../world/layout.js';
 import { clamp } from '../../core/math.js';
 import { WATER_Y } from '../../config.js';
@@ -23,7 +24,7 @@ export function createView(scene) {
   root.name = 'pillars-view';
   scene.add(root);
   const n = SITES.pillars.n;
-  const bodyM = new MeshLambertMaterial({ color: 0x8f98a0, flatShading: true });
+  const bodyM = prop(new MeshLambertMaterial({ color: 0x8f98a0, flatShading: true }), 'stone');
   const capDark = new Color(0x9aa3aa), capLight = new Color(0xe3dccb);
   const height = PILLAR_SURFACE - SEA_FLOOR;
   const bodyGeo = new BoxGeometry(WIDTH, height - CAP, WIDTH);
@@ -35,7 +36,7 @@ export function createView(scene) {
     const g = new Group();
     g.position.set(x, 0, z);
     const body = new Mesh(bodyGeo, bodyM);
-    const capM = new MeshLambertMaterial({ color: capDark.getHex(), flatShading: true });
+    const capM = prop(new MeshLambertMaterial({ color: capDark.getHex(), flatShading: true }), 'stone');
     const cap = new Mesh(capGeo, capM);
     g.add(body, cap);
     g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });

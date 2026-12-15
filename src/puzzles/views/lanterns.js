@@ -8,11 +8,12 @@ import {
   Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, CylinderGeometry, BoxGeometry, ConeGeometry, TorusGeometry,
   Sprite, SpriteMaterial, CanvasTexture, SRGBColorSpace, AdditiveBlending, DoubleSide, Color,
 } from 'three';
+import { prop, glow as glowing, kindOf } from '../../look/materials.js';
 import { SITES, heightAt } from '../../world/layout.js';
 import { clamp, rng } from '../../core/math.js';
 import { BURN, POSTS, TALLY_SLOT, tallyYaw } from '../lanterns.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 const STONE = 0xb9b0bf, STONE_DARK = 0x9d93a8, IRON = 0x4a4350, ACCENT = 0xf08a3c, NICHE_OFF = 0x2c2733;
 const FLAME = 0xff8a2a, FLAME_MID = 0xffb23c, FLAME_CORE = 0xffe9a8, NICHE_ON = 0xffd070;
 const POST_H = 2.3, CAGE = 0.5, LAMP_S = 2.1, MIN_K = 0.3;   // a flame is never smaller than this fraction while it burns
@@ -39,7 +40,7 @@ export function createView(scene) {
   scene.add(root);
   const tex = glowTexture();
   const sprite = (parent, hex, size, opacity) => {
-    const s = new Sprite(new SpriteMaterial({ map: tex, color: hex, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+    const s = new Sprite(glowing(new SpriteMaterial({ map: tex, color: hex, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), 1));
     s.scale.setScalar(size);
     parent.add(s);
     return s;
@@ -47,7 +48,7 @@ export function createView(scene) {
   const tongue = (parent, hex, r, h, opacity, x = 0, z = 0, solid = false) => {
     const geo = new ConeGeometry(r, h, 7, 1, true);
     geo.translate(0, h / 2, 0);
-    const m = new Mesh(geo, new MeshBasicMaterial({ color: hex, transparent: !solid, opacity, depthWrite: solid, fog: false, toneMapped: false, side: DoubleSide }));
+    const m = new Mesh(geo, glowing(new MeshBasicMaterial({ color: hex, transparent: !solid, opacity, depthWrite: solid, fog: false, toneMapped: false, side: DoubleSide })));
     m.position.set(x, 0, z);
     parent.add(m);
     return m;
@@ -98,7 +99,7 @@ export function createView(scene) {
   capS.position.y = 1.01;
   tally.add(slab, capS);
   const niches = Array.from({ length: POSTS }, (_, i) => {
-    const m = new MeshBasicMaterial({ color: NICHE_OFF, fog: false, toneMapped: false });
+    const m = glowing(new MeshBasicMaterial({ color: NICHE_OFF, fog: false, toneMapped: false }));
     const n = new Mesh(new BoxGeometry(0.17, 0.3, 0.06), m);
     n.position.set((TALLY_SLOT[i] - (POSTS - 1) / 2) * 0.24, 0.62, 0.25);
     tally.add(n);
@@ -138,7 +139,7 @@ export function createView(scene) {
   halo.position.y = 2.2; halo2.position.y = 1.6;
   const colGeo = new CylinderGeometry(0.5, 1.8, 90, 14, 1, true);
   colGeo.translate(0, 45, 0);
-  const colM = new MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide });
+  const colM = glowing(new MeshBasicMaterial({ color: 0xffd890, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide }), 1);
   const column = new Mesh(colGeo, colM);
   fire.add(column);
 

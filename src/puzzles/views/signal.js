@@ -5,12 +5,16 @@ import {
   Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, BoxGeometry, CylinderGeometry, SphereGeometry,
   PlaneGeometry, DoubleSide, Color, Vector3,
 } from 'three';
+import { prop, glow as glowing, kindOf } from '../../look/materials.js';
+
+// lit glyphs glow, but gently: a strong bloom would wash the dark inset behind the strokes
+const GLYPH_GLOW = 1.8;
 import { SITES, heightAt } from '../../world/layout.js';
 import { clamp } from '../../core/math.js';
 import { SYMBOLS, onBackSide } from '../signal.js';
 import { signTexture } from './signs.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 
 export function createView(scene) {
   const root = new Group();
@@ -46,11 +50,11 @@ export function createView(scene) {
     const tile = new Group();
     tile.position.set(x, y, Z);
     tile.visible = false;
-    const frame = new Mesh(new PlaneGeometry(TILE, TILE), new MeshBasicMaterial({ color: GLOW }));
+    const frame = new Mesh(new PlaneGeometry(TILE, TILE), glowing(new MeshBasicMaterial({ color: GLOW }), GLYPH_GLOW));
     frame.position.z = 0.02;
     const inset = new Mesh(new PlaneGeometry(TILE - 2 * FRAME, TILE - 2 * FRAME), new MeshBasicMaterial({ color: 0x1d1a18 }));
     inset.position.z = 0.04;
-    const m = new MeshBasicMaterial({ map: tex[0], color: GLOW, transparent: true, side: DoubleSide, depthWrite: false });
+    const m = glowing(new MeshBasicMaterial({ map: tex[0], color: GLOW, transparent: true, side: DoubleSide, depthWrite: false }), GLYPH_GLOW);
     symMats.push(m);
     const glyph = new Mesh(new PlaneGeometry(1.6, 1.6), m);
     glyph.position.set(0, -0.2, 0.06);
@@ -60,7 +64,7 @@ export function createView(scene) {
     // i+1 pips, top-left inside the tile: carved dim, glowing with the symbols
     const row = [];
     for (let k = 0; k <= i; k++) {
-      const pm = new MeshBasicMaterial({ color: dimCol });
+      const pm = glowing(new MeshBasicMaterial({ color: dimCol }), GLYPH_GLOW);
       const pip = new Mesh(new CylinderGeometry(PIP_R, PIP_R, 0.04, 12), pm);
       pip.rotation.x = Math.PI / 2;
       pip.position.set(x - TILE / 2 + 0.3 + k * PIP_GAP, y + TILE / 2 - 0.3, Z + 0.09);

@@ -1,6 +1,7 @@
 // The Gate on screen: two stone plates that sink when stood on, stout posts either
 // side of the ramp, and a wooden gate that swings with s.amt. Never writes to S.
 import { Group, Mesh, MeshLambertMaterial, CylinderGeometry, BoxGeometry, Color } from 'three';
+import { prop, kindOf } from '../../look/materials.js';
 import { SITES, heightAt } from '../../world/layout.js';
 import { clamp } from '../../core/math.js';
 
@@ -10,7 +11,7 @@ const POST_X = 2.0;         // posts stand just outside the ramp edge
 const LEAF_LEN = POST_X - 0.1;
 const OPEN_ANGLE = Math.PI * 0.47;
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 
 export function createView(scene) {
   const root = new Group();

@@ -4,7 +4,10 @@
 import {
   Group, Mesh, MeshLambertMaterial, IcosahedronGeometry, CapsuleGeometry, SphereGeometry,
   TorusGeometry, BoxGeometry, Color, Vector3, Quaternion,
+  MeshBasicMaterial, CircleGeometry, DataTexture, RGBAFormat, LinearFilter,
 } from 'three';
+import { LOOK } from '../world/look.js';
+import { prop } from '../look/materials.js';
 import { lerpAngle } from '../core/math.js';
 import { WALK } from '../config.js';
 import { HOP_SECS, hopHeight } from './hop.js';
@@ -16,12 +19,36 @@ const EYE = 0x2b2622;
 const WAVE_SECS = 1.2;
 const DOWN = new Vector3(0, -1, 0);
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}, kind = 'skin') => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kind);
+
+// The Look only: a soft dark pool on the ground under a walker (radius 0.55, opacity 0.35), one
+// texture and one material shared by both walkers, made on first use.
+const POOL_R = 0.55, POOL_OPACITY = 0.35;
+let poolMat = null;
+function poolMaterial() {
+  if (poolMat) return poolMat;
+  const n = 64, data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const r = Math.hypot(x + 0.5 - n / 2, y + 0.5 - n / 2) / (n / 2);
+      const a = r >= 1 ? 0 : (1 - r * r) ** 1.6;
+      data[(y * n + x) * 4 + 3] = Math.round(255 * a);
+    }
+  }
+  const tex = new DataTexture(data, n, n, RGBAFormat);
+  tex.minFilter = tex.magFilter = LinearFilter;
+  tex.needsUpdate = true;
+  poolMat = new MeshBasicMaterial({
+    color: 0x000000, map: tex, transparent: true, opacity: POOL_OPACITY, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  });
+  return poolMat;
+}
 
 export function createAvatar(colour) {
   const group = new Group();
   const stone = mat(STONE), limb = mat(STONE_DARK);
-  const scarfMat = mat(colour, { emissive: new Color(colour).multiplyScalar(0.18) });
+  const scarfMat = mat(colour, { emissive: new Color(colour).multiplyScalar(0.18) }, 'cloth');
 
   // body: a slightly squashed pebble sitting on the legs; `body` bobs as a whole
   // `lifter` holds body and legs: a hop lifts it, so the shadow and the real position stay put
@@ -42,7 +69,7 @@ export function createAvatar(colour) {
   eyes.position.set(0, 0.97, -0.27);
   const eyeGeo = new SphereGeometry(0.045, 6, 4);
   for (const sx of [-1, 1]) {
-    const e = new Mesh(eyeGeo, mat(EYE));
+    const e = new Mesh(eyeGeo, mat(EYE, {}, 'plain'));
     e.position.set(sx * 0.11, 0, 0);
     e.scale.set(1, 1.3, 0.6);
     eyes.add(e);
@@ -108,6 +135,18 @@ export function createAvatar(colour) {
 
   group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
 
+  // the Look's pool of shade at the feet: on the group, not the lifter, so it stays on the ground in a
+  // hop and shrinks as the body rises
+  let pool = null;
+  if (LOOK) {
+    pool = new Mesh(new CircleGeometry(POOL_R, 20), poolMaterial());
+    pool.name = 'pool';
+    pool.rotation.x = -Math.PI / 2;
+    pool.position.y = 0.03;
+    pool.renderOrder = 1;
+    group.add(pool);
+  }
+
   let yaw = null, phase = 0, swing = 0, lastWave = null, waveT = 0, lastJump = null, hopT = -1, hopFromY = 0;
   const q = new Quaternion(), tmp = new Vector3(), qRest = new Quaternion();
   const invYaw = new Quaternion(), yAxis = new Vector3(0, 1, 0);
@@ -164,6 +203,7 @@ export function createAvatar(colour) {
     if (handsFull) hopT = -1;   // picked something up in the air: down at once
     if (hopT >= 0) { hopT += dt; if (hopT >= HOP_SECS) hopT = -1; }
     lifter.position.y = hopT >= 0 ? Math.max(0, hopHeight(hopT) - (view.y - hopFromY)) : 0;
+    if (pool) pool.scale.setScalar(1 / (1 + 1.2 * lifter.position.y));
 
     const k = 1 - Math.exp(-14 * dt);
     invYaw.setFromAxisAngle(yAxis, -yaw);
