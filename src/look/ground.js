@@ -138,7 +138,7 @@ if (vLookCliff < 0.5) {
   lAlb *= mix(vec3(1.0), vec3(1.08, 1.02, 0.82), 0.5 * ln1 * grassy);
   // wet sand: darker just above the swash, with a little sky sheen
   if (ly < 0.4) {
-    lWet = 1.0 - smoothstep(lW + 0.03, lW + 0.38, ly);
+    lWet = 1.0 - smoothstep(lW + 0.03, lW + 0.55, ly);
     lAlb *= mix(1.0, 0.58, lWet);
   }
 } else {
