@@ -5,10 +5,11 @@
 import {
   Group, Mesh, MeshLambertMaterial, BoxGeometry, CylinderGeometry, LatheGeometry, SphereGeometry, Color, Vector2,
 } from 'three';
+import { prop, kindOf } from '../../look/materials.js';
 import { SITES, RAMPS, heightAt } from '../../world/layout.js';
 import { clamp } from '../../core/math.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 const WOOD = 0xa9774c, WOOD_DARK = 0x7d5638, BRONZE = 0xb5874a, ACCENT = 0xf08a3c, STONE = 0xb9b0bf, STONE_DARK = 0x9d93a8;
 const SWING_SECS = 1.5;
 const FRAME_H = 3.4;          // frame height above the ground

@@ -2,10 +2,11 @@
 // after another from the beacon's end, once the beam puzzle is solved (~3 s). They follow
 // the ramp's own heights, so a walker's feet meet the slabs' tops. Never writes to S.
 import { Group, Mesh, MeshLambertMaterial, BoxGeometry } from 'three';
+import { prop } from '../../look/materials.js';
 import { SITES, RAMPS, heightAt } from '../../world/layout.js';
 import { clamp } from '../../core/math.js';
 
-const mat = (hex) => new MeshLambertMaterial({ color: hex, flatShading: true });
+const mat = (hex) => prop(new MeshLambertMaterial({ color: hex, flatShading: true }), 'stone');
 const STONE = 0xb9b0bf, STONE_DARK = 0x9d93a8;
 const SLAB = 2.0, THICK = 0.5;
 const RISE_SECS = 2.2, STAGGER = 0.8;   // each slab takes RISE_SECS; the last starts STAGGER after the first

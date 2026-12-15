@@ -7,11 +7,12 @@ import {
   Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, BoxGeometry, CylinderGeometry, ConeGeometry,
   PlaneGeometry, InstancedMesh, Object3D, Color, AdditiveBlending, DoubleSide,
 } from 'three';
+import { prop, glow as glowing, kindOf } from '../../look/materials.js';
 import { SITES, MARSH_SURFACE, WATCH_STONE, heightAt, marshTileAt, marshTileCentre } from '../../world/layout.js';
 import { seesPath, sinksUnder } from '../marsh.js';
 import { clamp, rng } from '../../core/math.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 const STONE = 0xb5ada4, STONE_DARK = 0x9d93a8, MOSS = 0x8a9a6a, ACCENT = 0xf08a3c, WOOD = 0xa9774c, WOOD_DARK = 0x7d5638;
 const WATER = 0x5d7a4c, MUD = 0x6f6a52, REED = 0x8c9b55, REED_TIP = 0xb1a85e;
 const SEA_FLOOR = -4;
@@ -69,7 +70,7 @@ export function createView(scene) {
     moss.position.set((r() - 0.5) * 1.2, 0.012, (r() - 0.5) * 1.2);
     deck.add(moss);
     // the glow: a warm rim and a soft additive wash on the top, shown only to a watcher
-    const gm = new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide });
+    const gm = glowing(new MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, side: DoubleSide }));
     const wash = new Mesh(new PlaneGeometry(SLAB - 0.1, SLAB - 0.1), gm);
     wash.rotation.x = -Math.PI / 2; wash.position.y = 0.03;
     const rimM = mat(ACCENT, { emissive: glow.clone() });

@@ -10,14 +10,15 @@ import {
   RingGeometry, CircleGeometry, Sprite, SpriteMaterial, CanvasTexture, SRGBColorSpace, AdditiveBlending,
   DoubleSide, Color, PointLight, BufferGeometry, BufferAttribute, Points, PointsMaterial, Vector3,
 } from 'three';
+import { prop, glow as glowing, kindOf } from '../../look/materials.js';
 import { SITES, heightAt } from '../../world/layout.js';
 import { clamp, lerp, rng } from '../../core/math.js';
 import { BURN } from '../relay.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
-const glowMat = (hex, opacity = 1) => new MeshBasicMaterial({
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
+const glowMat = (hex, opacity = 1) => glowing(new MeshBasicMaterial({
   color: hex, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide,
-});
+}));
 const STONE = 0xb9b0bf, STONE_DARK = 0x9d93a8, ACCENT = 0xf08a3c, COAL = 0x3a312e;
 const TMP_YELLOW = new Color(), TMP_RED = new Color();
 const FLAME = 0xff8a2a, FLAME_MID = 0xffb23c, FLAME_CORE = 0xffe9a8, YELLOW = 0xffd24a, RED = 0xff4a30;
@@ -66,7 +67,7 @@ export function createView(scene) {
   scene.add(root);
   const tex = glowTexture();
   const sprite = (parent, hex, size, opacity = 1) => {
-    const s = new Sprite(new SpriteMaterial({ map: tex, color: hex, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }));
+    const s = new Sprite(glowing(new SpriteMaterial({ map: tex, color: hex, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false }), 1));
     s.scale.setScalar(size);
     parent.add(s);
     return s;
@@ -79,7 +80,7 @@ export function createView(scene) {
     const geo = new ConeGeometry(r, h, 7, 1, !solid);
     geo.translate(0, h / 2, 0);
     // ordinary blending, not additive: a glow added to the pale sky or sand would vanish
-    const m = new Mesh(geo, new MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide }));
+    const m = new Mesh(geo, glowing(new MeshBasicMaterial({ color: hex, transparent: true, opacity, depthWrite: false, fog: false, toneMapped: false, side: DoubleSide })));
     m.position.set(x, 0, z);
     parent.add(m);
     return m;
@@ -121,7 +122,7 @@ export function createView(scene) {
   // a small bright flame, about 0.4 m: an opaque orange outer with an opaque yellow-white core
   // (opaque, so it reads as fire against grass, sky and stone alike), a faint tight glow
   const flameSprite = (tex, order) => {
-    const m = new Sprite(new SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false }));
+    const m = new Sprite(glowing(new SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false })));
     m.center.set(0.5, 0);               // base at the hand
     m.scale.set(0.3, 0.44, 1);
     m.renderOrder = order;
@@ -134,7 +135,7 @@ export function createView(scene) {
   const cLight = new PointLight(0xffb060, 0, 22, 1.5);
   cLight.position.y = 0.25;
   carried.add(cLight);
-  const ringM = new MeshBasicMaterial({ color: YELLOW, transparent: true, opacity: 0.85, side: DoubleSide, depthWrite: false, fog: false, toneMapped: false });
+  const ringM = glowing(new MeshBasicMaterial({ color: YELLOW, transparent: true, opacity: 0.85, side: DoubleSide, depthWrite: false, fog: false, toneMapped: false }));
   const ring = new Mesh(new RingGeometry(0.9, 1, 48), ringM);
   ring.rotation.x = -Math.PI / 2;
   ring.renderOrder = 5;
@@ -185,7 +186,7 @@ export function createView(scene) {
   for (let i = 0; i < EMBERS; i++) eSeed.push({ ph: r(), x: (r() - 0.5) * 2, z: (r() - 0.5) * 2, sp: 0.18 + r() * 0.2, dr: (r() - 0.5) * 2 });
   const eGeo = new BufferGeometry();
   eGeo.setAttribute('position', new BufferAttribute(ePos, 3));
-  const eMat = new PointsMaterial({ color: 0xffb860, size: 0.3, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, sizeAttenuation: true });
+  const eMat = glowing(new PointsMaterial({ color: 0xffb860, size: 0.3, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, sizeAttenuation: true }));
   const embers = new Points(eGeo, eMat);
   embers.frustumCulled = false;
   gFire.add(embers);

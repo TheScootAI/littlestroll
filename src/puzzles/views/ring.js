@@ -11,12 +11,16 @@ import {
   Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, BoxGeometry, CylinderGeometry, PlaneGeometry,
   RingGeometry, CircleGeometry, ShapeGeometry, Shape, DoubleSide, Color,
 } from 'three';
+import { prop, glow as glowing, kindOf } from '../../look/materials.js';
+
+// lit glyphs glow, but gently: a strong bloom would wash the dark inset behind the strokes
+const GLYPH_GLOW = 1.8;
 import { SITES, RAMPS, heightAt } from '../../world/layout.js';
 import { clamp } from '../../core/math.js';
 import { STONES, LEN, facePos, bothInside, seesFace } from '../ring.js';
 import { signTexture, SIGN_COUNT } from './signs.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 const STONE = 0x9a948c, STONE_DARK = 0x7d776f, SLAB = 0xb9b0a4, GLOW = 0xffe3a0, TREAD = 0xb9b0bf, TREAD_DARK = 0x9d93a8;
 const SEA_FLOOR = -4, STONE_H = 3.4, SEEN_H = 5.1, FACE_LIFT = 1.2, SEEN_W = 3.6, SEEN_T = 0.5;
 const FLASH_S = 0.6;
@@ -34,7 +38,7 @@ export function createView(scene) {
   const gy = heightAt(cx, cz);
 
   // ---- floor disc: glows while both are inside
-  const floorM = new MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const floorM = glowing(new MeshBasicMaterial({ color: GLOW, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), GLYPH_GLOW);
   const floor = new Mesh(new CircleGeometry(R.r, 48), floorM);
   floor.rotation.x = -Math.PI / 2;
   floor.position.set(cx, gy + 0.06, cz);
@@ -69,10 +73,10 @@ export function createView(scene) {
 
   // ---- seeing stones
   const dark = () => new MeshBasicMaterial({ color: 0x1d1a18 });
-  const bright = () => new MeshBasicMaterial({ color: GLOW });
+  const bright = () => glowing(new MeshBasicMaterial({ color: GLOW }), GLYPH_GLOW);
   const plane = (w, h, m, x, y, z) => { const p = new Mesh(new PlaneGeometry(w, h), m); p.position.set(x, y, z); return p; };
   const sign = (i, size, x, y, z) => {
-    const m = new MeshBasicMaterial({ map: tex[i], color: GLOW, transparent: true, side: DoubleSide, depthWrite: false });
+    const m = glowing(new MeshBasicMaterial({ map: tex[i], color: GLOW, transparent: true, side: DoubleSide, depthWrite: false }), GLYPH_GLOW);
     return { mesh: plane(size, size, m, x, y, z), m };
   };
   const tile = (size, x, y, z) => {          // a bright frame, a dark inset, ready for a sign on top

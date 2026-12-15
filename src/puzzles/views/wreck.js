@@ -6,10 +6,11 @@ import {
   Group, Mesh, MeshLambertMaterial, InstancedMesh, Matrix4, Vector3, Color,
   BoxGeometry, CylinderGeometry, TorusGeometry, ConeGeometry,
 } from 'three';
+import { prop, kindOf } from '../../look/materials.js';
 import { SITES, heightAt } from '../../world/layout.js';
 import { DEBRIS, WRECK_PERCH } from '../../world/wreck.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 const WOOD = 0xa9774c, WOOD_DARK = 0x7d5638, RIB = 0x6f4d33, STRAKE = 0x93673f, IRON = 0x4a4a52, ROPE = 0xc9b48a, CLOTH = 0xd9ceb0;
 
 const LENGTH = 10.5, STATIONS = 11, ROLL = 0.35;   // metres; it lies heeled over this many radians

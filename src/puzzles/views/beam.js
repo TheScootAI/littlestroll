@@ -7,14 +7,15 @@ import {
   SphereGeometry, ConeGeometry, TorusGeometry, IcosahedronGeometry, Sprite, SpriteMaterial,
   CanvasTexture, SRGBColorSpace, AdditiveBlending, DoubleSide, Color, Vector3, PointLight,
 } from 'three';
+import { prop, glow as glowing, kindOf } from '../../look/materials.js';
 import { SITES, heightAt } from '../../world/layout.js';
 import { clamp, lerp } from '../../core/math.js';
 import { CHARGE, CHEST } from '../beam.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
-const glowMat = (hex, opacity = 1) => new MeshBasicMaterial({
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
+const glowMat = (hex, opacity = 1) => glowing(new MeshBasicMaterial({
   color: hex, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
-});
+}));
 const WOOD = 0xa9774c, WOOD_DARK = 0x7d5638, ACCENT = 0xf08a3c, BRASS = 0xd9a441;
 const ROCK = 0x9d93a8, ROCK_DARK = 0x857b91, TOWER = 0xc9bfae, TOWER_DARK = 0xa69b8a;
 const LIGHT = 0xffe2a0, CORE = 0xfff6dc, GLASS = 0xbfe6f0;
@@ -49,9 +50,9 @@ export function createView(scene) {
   const shadowed = (g) => g.traverse((o) => { if (o.isMesh && o.material.blending !== AdditiveBlending) { o.castShadow = true; o.receiveShadow = true; } });
   const tex = glowTexture();
   const sprite = (hex, size, opacity = 1) => {
-    const s = new Sprite(new SpriteMaterial({
+    const s = new Sprite(glowing(new SpriteMaterial({
       map: tex, color: hex, transparent: true, opacity, blending: AdditiveBlending, depthWrite: false, fog: false, toneMapped: false,
-    }));
+    }), 1));
     s.scale.setScalar(size);
     root.add(s);
     return s;
@@ -100,7 +101,7 @@ export function createView(scene) {
   const backCap = new Mesh(new SphereGeometry(0.3, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(BRASS));
   backCap.rotation.x = -Math.PI / 2; backCap.position.z = -0.55;
   head.add(backCap);
-  const bulb = new Mesh(new SphereGeometry(0.3, 12, 8), new MeshBasicMaterial({ color: CORE, toneMapped: false }));
+  const bulb = new Mesh(new SphereGeometry(0.3, 12, 8), glowing(new MeshBasicMaterial({ color: CORE, toneMapped: false })));
   bulb.position.z = 0.25; bulb.scale.z = 0.4;
   head.add(bulb);
   lampG.add(head);
@@ -130,7 +131,7 @@ export function createView(scene) {
     const rimM = mat(ACCENT, { emissive: new Color(ACCENT).multiplyScalar(0.35) });
     const rim = new Mesh(new TorusGeometry(MIRROR_R, 0.06, 6, 16), rimM);
     g.add(rim);
-    const faceM = new MeshLambertMaterial({ color: GLASS, emissive: new Color(GLASS).multiplyScalar(0.35), flatShading: true });
+    const faceM = prop(new MeshLambertMaterial({ color: GLASS, emissive: new Color(GLASS).multiplyScalar(0.35), flatShading: true }), 'plain');
     const face = new Mesh(new CylinderGeometry(MIRROR_R, MIRROR_R, 0.04, 16), faceM);
     face.rotation.x = Math.PI / 2; face.position.z = 0.01; g.add(face);
     const back = new Mesh(new CylinderGeometry(MIRROR_R * 0.95, MIRROR_R * 0.95, 0.05, 16), darkM);
@@ -186,7 +187,7 @@ export function createView(scene) {
   }));
   lensGlass.position.fromArray(lens);
   root.add(lensGlass);
-  const coreM = new MeshBasicMaterial({ color: new Color(0x6c6250), toneMapped: false });
+  const coreM = glowing(new MeshBasicMaterial({ color: new Color(0x6c6250), toneMapped: false }));
   const lensCore = new Mesh(new IcosahedronGeometry(0.42, 1), coreM);
   lensCore.position.fromArray(lens);
   root.add(lensCore);
@@ -202,7 +203,7 @@ export function createView(scene) {
   sweep.position.fromArray(lens);
   const sweepGeo = new ConeGeometry(2.4, 55, 20, 1, true);
   sweepGeo.translate(0, -27.5, 0);                     // apex at the lens
-  const sweepM = glowMat(0xffd690, 0);
+  const sweepM = glowing(glowMat(0xffd690, 0), 1);
   sweepM.side = DoubleSide;
   for (const s of [-1, 1]) {
     const c = new Mesh(sweepGeo, sweepM);
@@ -214,7 +215,7 @@ export function createView(scene) {
   // a column of light straight up once lit
   const columnGeo = new CylinderGeometry(0.35, 1.1, 80, 14, 1, true);
   columnGeo.translate(0, 40, 0);
-  const columnM = glowMat(0xffe0a0, 0);
+  const columnM = glowing(glowMat(0xffe0a0, 0), 1);
   const column = new Mesh(columnGeo, columnM);
   column.position.set(lens[0], lens[1] + 0.5, lens[2]);
   column.visible = false;

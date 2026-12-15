@@ -11,8 +11,11 @@
 import {
   Group, Mesh, MeshLambertMaterial, BoxGeometry, CylinderGeometry, SphereGeometry, DoubleSide,
 } from 'three';
+import { prop } from '../look/materials.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+// clothes are cloth; the gold (buckle, medal) and the glasses' rims are metal
+const METAL = new Set([0xd9b13a, 0x2a2a30]);
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), METAL.has(hex) ? 'metal' : 'cloth');
 
 const C = {
   black: 0x1c1c20, white: 0xf2f2ee, bootBrown: 0x4a2f1c, red: 0xc23a30, beltBrown: 0x7a4a25, gold: 0xd9b13a,

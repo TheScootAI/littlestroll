@@ -7,12 +7,13 @@ import {
   Group, Mesh, MeshLambertMaterial, MeshBasicMaterial, BoxGeometry, CylinderGeometry, DodecahedronGeometry,
   PlaneGeometry, Color,
 } from 'three';
+import { prop, kindOf } from '../../look/materials.js';
 import { SITES, heightAt } from '../../world/layout.js';
 import { LEN, board as rigid, lengthOf, atRest } from '../plank.js';
 import { leanEnds, TIP_RISE, fallPose, hitTime, FALL_END } from '../../world/wreck.js';
 import { WATER_Y } from '../../config.js';
 
-const mat = (hex, extra = {}) => new MeshLambertMaterial({ color: hex, flatShading: true, ...extra });
+const mat = (hex, extra = {}) => prop(new MeshLambertMaterial({ color: hex, flatShading: true, ...extra }), kindOf(hex));
 const HIP = 0.75;          // carried ends ride this far above the ground under them
 const WIDTH = 0.9, THICK = 0.14;
 const GLOW = 0.4;          // the end caps' steady emissive strength
