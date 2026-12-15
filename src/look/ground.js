@@ -7,8 +7,11 @@
 import { MeshLambertMaterial, Float32BufferAttribute } from 'three';
 import { LOOK_GLSL, glslVec3 } from '../world/look.js';
 import { dressRocks } from './rocks.js';
+import { SEABED } from './sea.js';
 
 const WALKABLE = 0.72;   // terrain.js's walkable test on a face's normal y
+const EDGE_BLEND = 0.7;   // 0: grass and trail keep apart (hard teeth); 1: one blended colour per corner
+const lerp = (a, b, t) => a + (b - a) * t;
 
 // Smooth the ground's normals and blend its colours across faces of the same class.
 // Classes: cliff, green ground (grass) and warm ground (sand, trail, bare rock, sea bed). Colours
@@ -67,10 +70,14 @@ export function smoothTerrain(geo) {
       } else {
         const l = Math.hypot(s[0], s[1], s[2]) || 1;
         nrm[i * 3] = s[0] / l; nrm[i * 3 + 1] = s[1] / l; nrm[i * 3 + 2] = s[2] / l;
-        if (warm[f]) col.setXYZ(i, s[11] / s[14], s[12] / s[14], s[13] / s[14]);
+        // its own class's colour, eased toward the colour of all the ground meeting here: where trail
+        // or sand meets grass the edge still follows the mesh, but as a soft-toothed blend half a
+        // cell wide rather than a hard saw-tooth of flat triangles
+        const ar = s[3] / s[6], ag = s[4] / s[6], ab = s[5] / s[6], e = EDGE_BLEND;
+        if (warm[f]) col.setXYZ(i, lerp(s[11] / s[14], ar, e), lerp(s[12] / s[14], ag, e), lerp(s[13] / s[14], ab, e));
         else {
           const gn = s[6] - s[14];   // green faces only: all ground minus warm ground
-          col.setXYZ(i, (s[3] - s[11]) / gn, (s[4] - s[12]) / gn, (s[5] - s[13]) / gn);
+          col.setXYZ(i, lerp((s[3] - s[11]) / gn, ar, e), lerp((s[4] - s[12]) / gn, ag, e), lerp((s[5] - s[13]) / gn, ab, e));
         }
         spill[i * 4 + 3] = -100;
       }
@@ -162,6 +169,9 @@ if (vLookCliff < 0.5) {
 if (ly < lW) {
   float uw = smoothstep(lW, lW - 0.6, ly);
   lAlb = mix(lAlb, ${glslVec3(TINT_UNDER)} * 0.9, 0.35 * uw);
+  // deeper, the slope takes the sea bed's own colour, so the mesh's stepped outer edge (it stops
+  // where the flat sea-bed plane takes over) does not show through the water as a pale staircase
+  lAlb = mix(lAlb, ${glslVec3(SEABED)}, smoothstep(-0.9, -3.6, ly));
 #ifdef LOOK_HIGH
   float cf = smoothstep(-0.02, -0.15, ly) * (1.0 - smoothstep(-1.0, -2.5, ly)) * (1.0 - smoothstep(25.0, 50.0, lDist));
   if (cf > 0.0) {
