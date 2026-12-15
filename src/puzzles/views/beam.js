@@ -227,7 +227,9 @@ export function createView(scene) {
   const legs = Array.from({ length: SEG_MAX }, () => {
     const g = new Group();
     const core = new Mesh(tubeCore, glowMat(CORE, 1));
-    const sheath = new Mesh(tubeSheath, glowMat(LIGHT, 0.32));
+    // the sheath is the beam's own soft halo: no bloom gain on it (the core has it), or the beam
+    // swells into a bar that washes out whatever stands behind it
+    const sheath = new Mesh(tubeSheath, glowing(glowMat(LIGHT, 0.32), 1));
     g.add(core, sheath);
     g.visible = false;
     root.add(g);
