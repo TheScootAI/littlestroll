@@ -52,7 +52,7 @@ export const SUN_DIR = SUN_OFFSET.map((c) => c / sunLen);
 export const SKY = {
   zenith: 0x4f93d6,     // overhead
   mid: 0x9ccbe8,        // a quarter of the way up
-  haze: 0xd6e4e9,       // the horizon away from the sun: pale, cool
+  haze: 0xcbdde8,       // the horizon away from the sun: pale, cool
   hazeSun: 0xf7e6c8,    // the horizon under the sun: the old cream sky lives on here
   sun: 0xffe2b0,        // sunlight; also the glow round the sun
   cloud: 0xfff6e8,      // a cloud's lit side
