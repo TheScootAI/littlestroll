@@ -3,9 +3,9 @@
 The owner: "take the lessons and skills you learned from trail float (especially with the new skills we added today
 for upgrading the graphics) and upgrade the graphics in littlestroll to make them AAA quality."
 
-This is the plan. Nothing of the look is built yet. What exists: the shared module `src/world/look.js`, the assembly
-`src/look/index.js`, empty stubs for each package, `tests/look.test.js`, six more views in `tools/views.json`, a
-`--query` option on `tools/shotset.mjs`, and the baseline stills.
+Sections 1 to 7 are the plan the four packages were built from, kept as written. All four are built and merged, and
+section 8 is the joint review of them together: what it changed, what it costs and what is still unverified. Where
+section 8 and the plan disagree, section 8 is what the code does.
 
 Lessons carried over from Trail Float (`trail-float-art` skill, `clear-light.md`, `graphics-pass.md`):
 start from an image and name an observable test; change the smallest relevant part; one flag with an off switch in
@@ -472,3 +472,37 @@ subset. Read `console.txt` in the output directory for shader errors every time.
 
 Not provable here: frame rate on any real GPU, a real phone, and anything that only shows in motion beyond what a
 person sees in a dev tab. Say so in the hand-over.
+
+## 8. Joint review (2026-12-15)
+
+The four packages seen together for the first time, on the 14 views plus a few moving sequences, software GL only.
+Stills: `review/merged` (as merged), `review/final`, `review/diff-final` (old look | final) in the scratchpad.
+
+What changed on screen, and why:
+
+| What was seen | Change | Where |
+| --- | --- | --- |
+| Sea glitter broke into square sparks near the camera (10) | The glitter is now a path (the sun on the long swell only) filled with round sparks on a jittered lattice laid along the sun's bearing, 2.5 times longer that way than across, each twinkling on its own clock. The lattice doubles its cell with each doubling of distance (two octaves blended), so a spark is a few pixels at any range; where one would be thinner than a pixel the lattice gives way to its mean, a smooth streak. Anchored in the world: nothing swims as the camera moves. Low tier: peak 2.2 instead of 6 (no bloom there). | `sea.js` `GLINT`, `seaSparks` |
+| From high up half the frame was milk (07) | The haze thins with height (a factor e per 30 m, mean of the eye's and the point's height), never below `fogFar / 580` so the sea is still all haze before the 600 m far plane. From walking height nothing changes. `SKY.haze` a little bluer (`0xcbdde8`). `scene.fog.near/far` are read as before: the ending's tween to 200 / 560 was shot from the overview camera, no seam. | `air.js` `HAZE`, `look.js` |
+| Post chain about 500 MB at 3840 x 2160 | The scene target is capped at 2560 x 1440 pixels (the finish scales it up; the canvas keeps its size) and uses 2 MSAA samples above about 1080p, 4 at or below. About 120 MB at 1080p, about 125 MB at 1440p and at anything larger, plus the bloom chain (15 to 25 MB). | `post.js` `TARGET`, `targetSize` |
+| Tone mapping differs from the contract (Neutral without its desaturation, burning per channel above 0.9 to 2.5) | Kept. Checked on the small brazier's flame, the beam, the glyphs and the sky round the sun, high against low: flames stay orange on both, lit surfaces are untouched (the blend starts at a peak of 0.9), the tiers match. The contract's line now reads: Neutral up to about 0.9, emitters burn toward white per channel. | `post.js` |
+| The beam swelled into a white bar that washed out the cliff (14) | The beam's soft sheath no longer takes the bloom gain; only its core does. | `views/beam.js` |
+| Dotted patches round every grass clump | The contact shade took each gap between two blades for a crease, and its per-pixel turn of the taps made that a stipple. Blades (grass, flowers, tufts) now write 0 in the frame's spare alpha while the post chain draws, and a pair of taps landing on one is skipped; the taps keep one orientation. Straight to the canvas the alpha stays 1 (the canvas has an alpha channel: 0 punches a hole, seen in the low-tier still before this was gated). | `post.js`, `grass.js` `windPatch` |
+| Ground pools: three hung up to 20 m over a cliff | Pools sit 3 cm over package 2's ground everywhere (positions were never changed, only normals). The fit test now walks sixteen spokes on both `heightAt` and `meshHeightAt`; a test holds every pool within 25 cm of the drawn ground all over. | `grounding.js` |
+| Motes drifted at ankle height | The motes' box now floors at 2.5 m above the ground under the camera and where the walker stands, the plan's rule for everything that flies. | `life.js` `MOTES`, `motesFloor` |
+| Trail and sand met grass in a hard saw-tooth (02, 05) | Corner colours ease 70% toward the colour of all the ground meeting there: the edge is a soft worn blend half a cell wide. The trail reads as before. | `ground.js` `EDGE_BLEND` |
+| A pale staircase under the water off every beach (09) | Drowned slopes take the sea bed's colour with depth (from -0.9 to -3.6 m), so the mesh's stepped outer edge does not show. | `ground.js` |
+| Grass tips yellow against the Lantern Isle's ground | Tips and the yellow patches pulled a little toward green. | `grass.js` |
+
+Checked and left alone: double darkening (sun shadow, pool, contact shade under trees, boulders and walkers reads as
+one soft shade in 05 and 06); grass on the recoloured ground (within a few 8-bit steps of the baseline's value); the
+walkers against sand; the glyph wall; the low tier against the high (08, and the brazier shot on both).
+
+Costs: sea, one `pow` everywhere and six hashes inside the glitter path only; haze, one `exp` per fogged fragment;
+contact shade, two alpha reads per pair that finds a crease (none elsewhere) and one fewer noise call; ground, one more
+`mix`; pool placement about 20 ms at load. No new draw calls, textures or render targets.
+
+Not verified: frame rate and memory on any real GPU or phone (the memory figures are arithmetic); the 2-sample and
+scaled-up path on a real 4K or retina screen (shot here at 3840 x 2160 in software: it runs and looks clean); the
+glitter in a real tab over minutes (four-frame sequences with a moving camera hold steady); motes are too faint to
+judge in stills; the ending was checked by setting the fog numbers by hand, not by playing it through.
