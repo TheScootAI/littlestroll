@@ -52,7 +52,7 @@ export const SUN_DIR = SUN_OFFSET.map((c) => c / sunLen);
 export const SKY = {
   zenith: 0x4f93d6,     // overhead
   mid: 0x9ccbe8,        // a quarter of the way up
-  haze: 0xdfe9ea,       // the horizon away from the sun: pale, cool
+  haze: 0xd6e4e9,       // the horizon away from the sun: pale, cool
   hazeSun: 0xf7e6c8,    // the horizon under the sun: the old cream sky lives on here
   sun: 0xffe2b0,        // sunlight; also the glow round the sun
   cloud: 0xfff6e8,      // a cloud's lit side
@@ -121,7 +121,7 @@ vec3 lookHaze(vec3 dir) {
 }
 vec3 lookSky(vec3 dir) {
   float y = max(dir.y, 0.0);
-  vec3 c = mix(lookHaze(dir), LOOK_MID, smoothstep(0.0, 0.28, y));
+  vec3 c = mix(lookHaze(dir), LOOK_MID, smoothstep(0.0, 0.20, y));
   c = mix(c, LOOK_ZENITH, smoothstep(0.16, 0.95, y));
   float g = max(dot(normalize(vec3(dir.x, y, dir.z)), LOOK_SUN_DIR), 0.0);
   return c + LOOK_SUN_COL * (0.10 * pow(g, 6.0) + 0.35 * pow(g, 48.0));
