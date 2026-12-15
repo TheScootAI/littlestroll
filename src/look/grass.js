@@ -12,6 +12,7 @@ import { terrainExtent, trailDistance, featureClearance, siteAnchors, mulberry32
 import { SOLIDS } from '../world/solids.js';
 import { PALETTE } from '../world/terrain.js';
 import { LOOK_GLSL } from '../world/look.js';
+import { GLOW_GAIN } from './materials.js';
 
 // ------------------------------------------------------------------ the wind patch
 
@@ -102,7 +103,14 @@ export function windPatch(material, U, { key, sway, fade = null, up = false, hea
       // blades are thin and two-sided: both faces take the normal they were given (mostly up),
       // so a blade is lit like the ground it stands on instead of going dark when it turns away
       shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>',
-        '#include <normal_fragment_begin>\n  normal = normalize( vNormal );');
+        '#include <normal_fragment_begin>\n  normal = normalize( vNormal );')
+        // blades mark themselves in the frame's spare alpha (0; everything else writes 1) while the
+        // post chain draws the frame: its contact shade skips them, or every gap between two blades is
+        // taken for a crease and stippled. Straight to the canvas (low tier, or after the governor's
+        // fall-back) alpha must stay 1: the canvas has an alpha channel and 0 would punch a hole in it.
+        .replace('#include <common>', '#include <common>\nuniform float uLookPost;')
+        .replace('#include <dithering_fragment>', '#include <dithering_fragment>\n  gl_FragColor.a = 1.0 - uLookPost;');
+      shader.uniforms.uLookPost = GLOW_GAIN;   // 1 while the post chain draws, 0 otherwise (frame.js writes it)
     }
   };
   material.customProgramCacheKey = () => `look-sway-${key}`;
@@ -343,7 +351,7 @@ const ZONE_DISCS = (letter) => ZONES.filter((d) => d.zone === letter);
 export function clumpGeometry() {
   const pos = [], nor = [], colr = [];
   const blades = [[0.0, 0.34, 0.34], [2.15, 0.27, 0.48], [4.2, 0.30, 0.26]];   // [yaw, height, outward lean]
-  const root = [0.72, 0.72, 0.72], mid = [0.96, 0.97, 0.92], tip = [1.06, 1.05, 0.84];
+  const root = [0.72, 0.72, 0.72], mid = [0.96, 0.97, 0.92], tip = [1.04, 1.05, 0.88];
   for (const [yaw, hgt, lean] of blades) {
     const ox = Math.sin(yaw), oz = Math.cos(yaw);       // outward
     const sx = oz, sz = -ox;                            // across the blade
@@ -412,7 +420,7 @@ function normaliseNormals(g) {
 // ------------------------------------------------------------------ meshes
 
 const dummy = new Object3D();
-const tmp = new Color(), yellowish = new Color(1.1, 1.06, 0.78), bluish = new Color(0.9, 0.98, 0.98);
+const tmp = new Color(), yellowish = new Color(1.07, 1.05, 0.84), bluish = new Color(0.9, 0.98, 0.98);
 
 // The grass, as one InstancedMesh per island. Low tier: the low share of clumps, each larger.
 export function buildGrass(U, tier = 'high', clumps = placeGrass(GRASS_SEED, tier === 'low')) {

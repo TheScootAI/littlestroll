@@ -144,7 +144,9 @@ void main() {
       float fade = 1.0 - smoothstep(${CONTACT.near.toFixed(1)}, ${CONTACT.far.toFixed(1)}, z0);
       if (fade > 0.0) {
         float rpx = clamp(${CONTACT.radius.toFixed(3)} * uProjY * 0.5 * uRes.y / z0, ${CONTACT.minPx.toFixed(1)}, ${CONTACT.maxPx.toFixed(1)});
-        float a0 = 6.2831853 * lookIgn(gl_FragCoord.xy);
+        // the taps keep one orientation: turning them per pixel dithers every gap between grass blades
+        // into a dotted patch (seen in the joint review); four fixed pairs give a clean soft pool instead
+        const float a0 = 0.3927;
         float occ = 0.0;
         for (int i = 0; i < 4; i++) {
           float a = a0 + float(i) * 0.7853982;
@@ -152,7 +154,11 @@ void main() {
           float n1 = z0 - lookDist(vUv + o), n2 = z0 - lookDist(vUv - o);
           float nearer = min(n1, n2);
           float jump = max(abs(n1), abs(n2));
-          occ += smoothstep(0.02, 0.22, nearer) * (1.0 - smoothstep(${(CONTACT.reject * 0.66).toFixed(3)}, ${CONTACT.reject.toFixed(3)}, jump));
+          float w = smoothstep(0.02, 0.22, nearer) * (1.0 - smoothstep(${(CONTACT.reject * 0.66).toFixed(3)}, ${CONTACT.reject.toFixed(3)}, jump));
+          // grass blades write alpha 0 (grass.js): a pair that lands on one is not a crease. Read only
+          // for the few pairs that found something.
+          if (w > 0.0) w *= min(textureLod(tScene, vUv + o, 0.0).a, textureLod(tScene, vUv - o, 0.0).a);
+          occ += w;
         }
         occ = clamp(occ * 0.25 * ${CONTACT.strength.toFixed(3)} * fade, 0.0, 1.0);
         col *= mix(vec3(1.0), vec3(0.55, 0.60, 0.75), occ);
