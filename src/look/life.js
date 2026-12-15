@@ -4,7 +4,7 @@
 // no gull crosses the Signal wall as seen from the lookout. Plan: docs/features/look.md, package 3.
 import {
   InstancedBufferGeometry, InstancedBufferAttribute, Float32BufferAttribute, BufferGeometry, Mesh, Points,
-  ShaderMaterial, UniformsUtils, UniformsLib, DoubleSide, Color,
+  ShaderMaterial, UniformsUtils, UniformsLib, DoubleSide, Color, Vector3,
 } from 'three';
 import { heightAt, zoneAt, SITES } from '../world/layout.js';
 import { mulberry32 } from '../world/scenery.js';
@@ -173,11 +173,12 @@ const MOTE_VERT = /* glsl */`
 uniform float uTime;
 uniform float uOn;
 uniform float uPx;
+uniform float uFloor;     // world height of the box's floor: MOTES.clear above the ground by the camera
 attribute vec3 aSeed;
 varying float vA;
 void main() {
   vec3 box = vec3(18.0, 5.0, 18.0);
-  vec3 lo = cameraPosition - vec3(box.x * 0.5, 1.6, box.z * 0.5);
+  vec3 lo = vec3(cameraPosition.x - box.x * 0.5, uFloor, cameraPosition.z - box.z * 0.5);
   vec3 drift = vec3(0.23, 0.05, 0.13) * uTime + vec3(0.4 * sin(uTime * 0.3 + aSeed.x * 20.0), 0.25 * sin(uTime * 0.5 + aSeed.y * 30.0), 0.4 * cos(uTime * 0.27 + aSeed.z * 20.0));
   vec3 p = lo + mod(aSeed * box + drift - lo, box);
   vec4 mvPosition = viewMatrix * vec4(p, 1.0);
@@ -261,6 +262,20 @@ export function buildButterflies(U, placed = placeButterflies()) {
   return m;
 }
 
+// The floor of the motes' box: MOTES.clear above the higher of the ground under the camera and the
+// ground where the walker stands (CAM_DIST ahead of it), so nothing drifts below 2.5 m on the trail
+// (the plan's rule for everything that flies): the motes are pollen overhead, not specks round the
+// walker's feet that could pass for something to find.
+export const MOTES = { clear: 2.5, ahead: 5 };
+const fwd = new Vector3();
+export function motesFloor(cam) {
+  cam.getWorldDirection(fwd);
+  const l = Math.hypot(fwd.x, fwd.z) || 1;
+  const here = heightAt(cam.position.x, cam.position.z);
+  const there = heightAt(cam.position.x + (fwd.x / l) * MOTES.ahead, cam.position.z + (fwd.z / l) * MOTES.ahead);
+  return Math.max(here, there, 0) + MOTES.clear;
+}
+
 const GREEN_ZONES = new Set(['B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L']);
 export function buildMotes(U, ctx, seed = LIFE_SEED + 2) {
   const rnd = mulberry32(seed);
@@ -268,23 +283,26 @@ export function buildMotes(U, ctx, seed = LIFE_SEED + 2) {
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(new Float32Array(LIFE.motes * 3), 3));
   g.setAttribute('aSeed', new Float32BufferAttribute(seeds, 3));
-  const uniforms = { uOn: { value: 0 }, uPx: { value: 1 } };
+  const uniforms = { uOn: { value: 0 }, uPx: { value: 1 }, uFloor: { value: 0 } };
   uniforms.uTime = U.time;
   const mat = new ShaderMaterial({ uniforms, vertexShader: MOTE_VERT, fragmentShader: MOTE_FRAG, transparent: true, depthWrite: false });
   const m = new Points(g, mat);
   m.frustumCulled = false;
   m.name = 'motes';
   // in the air only over the meadows: eased in and out as the camera crosses onto grass
-  let check = 0, target = 0;
+  let check = 0, target = 0, floor = 0, first = true;
   ctx.onFrame((dt) => {
     const cam = ctx.camera;
     if (!cam) return;
     if ((check -= dt) <= 0) {
       check = 0.5;
       target = GREEN_ZONES.has(zoneAt(cam.position.x, cam.position.z)) ? 1 : 0;
+      floor = motesFloor(cam);
+      if (first) { uniforms.uFloor.value = floor; first = false; }
       if (ctx.renderer?.getPixelRatio) uniforms.uPx.value = ctx.renderer.getPixelRatio();
     }
     uniforms.uOn.value += (target - uniforms.uOn.value) * Math.min(1, dt * 0.8);
+    uniforms.uFloor.value += (floor - uniforms.uFloor.value) * Math.min(1, dt * 1.5);
   });
   return m;
 }

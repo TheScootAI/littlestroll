@@ -8,14 +8,17 @@ import {
   ClampToEdgeWrapping, Object3D, Vector3, Quaternion,
 } from 'three';
 import { heightAt } from '../world/layout.js';
+import { meshHeightAt } from '../world/terrain.js';
 import { SCENES } from '../world/perches.js';
 
 // Width of the pool, times the item's s (a diameter). Trees: the trunk's foot and the crown's
 // shade nearest it; boulders and rocks: a little past their own edge.
 export const GROUNDING = { round: 1.6, pine: 2.4, boulder: 3.6, rock: 0.9, opacity: 0.32, lift: 0.03, drop: 0.4 };
 
-// Where each pool lies: { x, y, z, d, nx, ny, nz }. Shrunk until the ground under its four
-// edge points is within GROUNDING.drop of its centre, so no dark disc hangs over a cliff edge.
+const RING = Array.from({ length: 16 }, (_, k) => [Math.cos(k * Math.PI / 8), Math.sin(k * Math.PI / 8)]);
+
+// Where each pool lies: { x, y, z, d, nx, ny, nz }. Shrunk until the ground all over it is within
+// GROUNDING.drop of its centre, so no dark disc hangs over a cliff edge.
 export function placeGrounding(scenes = SCENES) {
   const out = [];
   const add = (it, width) => {
@@ -23,7 +26,13 @@ export function placeGrounding(scenes = SCENES) {
     let d = width;
     for (let k = 0; k < 12; k++) {
       const r = d / 2;
-      const ok = [[r, 0], [-r, 0], [0, r], [0, -r]].every(([dx, dz]) => Math.abs(heightAt(it.x + dx, it.z + dz) - y0) <= GROUNDING.drop);
+      // sixteen spokes, three points on each (four edge points alone missed a cliff cutting a pool's
+      // corner: three pools hung up to 20 m over the sea), on the ground as it is walked and as it is
+      // drawn (the mesh cuts a cliff's edge up to a grid cell from where heightAt has it)
+      const ok = RING.every(([cx, cz]) => [1, 0.7, 0.4].every((f) => {
+        const x = it.x + cx * r * f, z = it.z + cz * r * f;
+        return Math.abs(heightAt(x, z) - y0) <= GROUNDING.drop && Math.abs(meshHeightAt(x, z) - y0) <= GROUNDING.drop;
+      }));
       if (ok) break;
       d *= 0.85;
     }

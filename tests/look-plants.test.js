@@ -1,8 +1,8 @@
 // Package 3 of the Look (plants and life): decoration is dealt the same every time, keeps its
 // clearances, and dressing the scenery moves nothing a walker can touch. Plan: docs/features/look.md.
 import { describe, test, expect } from 'vitest';
-import { Scene, Box3, Vector3 } from 'three';
-import { buildTerrain } from '../src/world/terrain.js';
+import { Scene, Box3, Vector3, PerspectiveCamera } from 'three';
+import { buildTerrain, meshHeightAt } from '../src/world/terrain.js';
 import { placeScenery, placeFarScenery, placeLanternScenery, trailDistance, featureClearance } from '../src/world/scenery.js';
 import { heightAt, zoneAt, SITES } from '../src/world/layout.js';
 import { SOLIDS } from '../src/world/solids.js';
@@ -10,7 +10,7 @@ import { U } from '../src/world/look.js';
 import { placeGrass, placeFlowers, GRASS, FLOWERS, FLOWER_SEED, KEEP_POINTS } from '../src/look/grass.js';
 import { placeGrounding, GROUNDING } from '../src/look/grounding.js';
 import { dressPlants, roundCrownGeometry, pineGeometry, ROUND_CROWN, PINE_OUTLINE } from '../src/look/plants.js';
-import { addLife, placeGulls, placeButterflies, LIFE } from '../src/look/life.js';
+import { addLife, placeGulls, placeButterflies, LIFE, MOTES, motesFloor } from '../src/look/life.js';
 
 const fixtures = () => [placeScenery(), placeFarScenery(), placeLanternScenery()];
 const grass = placeGrass();
@@ -84,7 +84,33 @@ describe('grounding', () => {
   });
 });
 
+describe('grounding against the drawn ground (joint review)', () => {
+  test('no pool floats over a drop or sinks into a slope: within 25 cm of the mesh all over', () => {
+    for (const p of placeGrounding()) {
+      for (let k = 0; k < 32; k++) for (const f of [0.2, 0.5, 0.85]) {
+        const a = (k / 32) * Math.PI * 2 + 0.05, r = (p.d / 2) * f, dx = Math.cos(a) * r, dz = Math.sin(a) * r;
+        const y = p.y - (p.nx * dx + p.nz * dz) / p.ny;          // the tilted quad at this point
+        const gap = y - meshHeightAt(p.x + dx, p.z + dz);
+        expect(gap).toBeGreaterThan(-0.05);
+        expect(gap).toBeLessThan(0.25);
+      }
+    }
+  });
+});
+
 describe('life', () => {
+  test('motes keep MOTES.clear above the ground by the camera and where the walker stands', () => {
+    const cam = new PerspectiveCamera();
+    for (const [x, z, tx, tz] of [[0, 129, 0, 124], [4, 89, 4, 84], [140, -127, 140, -132], [6, -45, 6, -50]]) {
+      cam.position.set(x, heightAt(x, z) + 2, z);
+      cam.lookAt(tx, heightAt(tx, tz) + 1.3, tz);
+      cam.updateMatrixWorld();
+      const floor = motesFloor(cam);
+      expect(floor).toBeGreaterThanOrEqual(heightAt(x, z) + MOTES.clear - 1e-9);
+      expect(floor).toBeGreaterThanOrEqual(heightAt(tx, tz) + MOTES.clear - 1e-9);
+    }
+    expect(MOTES.clear).toBeGreaterThanOrEqual(2.5);
+  });
   test('gulls circle over open sea, high up, off the signal wall as seen from the lookout', () => {
     const { spots, gulls } = placeGulls();
     expect(gulls.length).toBe(LIFE.gulls);
