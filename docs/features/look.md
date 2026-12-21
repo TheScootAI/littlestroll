@@ -506,3 +506,27 @@ Not verified: frame rate and memory on any real GPU or phone (the memory figures
 scaled-up path on a real 4K or retina screen (shot here at 3840 x 2160 in software: it runs and looks clean); the
 glitter in a real tab over minutes (four-frame sequences with a moving camera hold steady); motes are too faint to
 judge in stills; the ending was checked by setting the fog numbers by hand, not by playing it through.
+
+## 9. three r188 (2026-12-21)
+
+`three` moved from 0.187.0 to 0.188.0 (pinned exactly). Nothing broke: every `onBeforeCompile` hook appends after a
+chunk include that r188 keeps (only `aomap_fragment` and `lights_fragment_end` changed inside, for Standard/Physical
+materials and the removed `iblIrradiance`, which no hook reads); the game uses no LightProbe, no removed pass or shader,
+and no Standard or Physical material. The 14 views and the `?look=0` views render the same picture as on 0.187: the
+only pixel differences are the scene clock landing on a different 0.05 s step under SwiftShader (checked by logging the
+clock: 0.9 s against 1.0 s), and a rerun on 0.187 differs from itself by as much.
+
+Taken from r188:
+- **The bloom bright pass is clamped to the half-float range** (`post.js`), as r188's own `LuminosityHighPassShader`
+  now is. Ours replaces three's shader, so it would not have had the fix. One NaN or infinite pixel can no longer be
+  blurred into a blot. No visible change; one instruction on a half-size pass.
+- `UnrealBloomPass.dispose()` now frees the bright-pass material (inherited, a small leak gone).
+- **`tests/look-three.test.js`**: every include the Look replaces must still be in three's Lambert program exactly
+  once, so the next upgrade that renames one fails a test instead of quietly dropping a patch.
+
+Looked at and left: `outputBufferType` / `setEffects` (already in r187; fixed 4 samples at full canvas size, no cap,
+and an extra output pass after our finish: costs more than `post.js`); shadow changes (node-only `filterNode` /
+`shadowNode`, nothing for WebGL); `BackgroundBlurGenerator` / `CubeMapGenerator` (for a blurred `scene.background`
+texture; the sky is a dome); multi-bounce AO and hemisphere specular (Standard/Physical only; the game is Lambert);
+`Impostor` and `LoadingScreen` (WebGPU only); `Halton` (jitter for TAA, which WebGL no longer has here);
+`Float16BufferAttribute` on `Float16Array` (small saving on grass attributes, and older Safari lacks `Float16Array`).
