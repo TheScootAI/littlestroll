@@ -32,7 +32,9 @@ class LookBloom extends UnrealBloomPass {
       uniform float luminosityThreshold;
       varying vec2 vUv;
       void main() {
-        vec3 c = texture2D(tDiffuse, vUv).rgb;
+        // clamped to the half-float range, as three r188's own high pass does: one NaN, infinite or
+        // negative pixel would otherwise be smeared by the blur mips into a dark or white blot
+        vec3 c = clamp(texture2D(tDiffuse, vUv).rgb, 0.0, 65504.0);
         float v = dot(c, vec3(0.2126, 0.7152, 0.0722));
         gl_FragColor = vec4(c * (max(v - luminosityThreshold, 0.0) / max(v, 1e-4)), 1.0);
       }`;
